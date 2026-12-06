@@ -26,6 +26,7 @@ import 'basemap_sheet.dart';
 import 'feature_list_screen.dart';
 import 'feature_sheet.dart';
 import 'layer_sheets.dart';
+import 'project_screen.dart';
 import 'settings_screen.dart';
 
 enum Mode { view, addPoint, draw }
@@ -47,6 +48,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _set = AppSettings.I;
 
   List<Feature> _features = [];
+  String _projectName = '';
   List<MbtilesSource> _mbtiles = [];
   List<RenderedLayer> _vlayers = []; // urutan: atas lebih dulu
   bool _ready = false;
@@ -106,7 +108,27 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final n = await askSurveyorName(context, force: true);
       if (n != null) _set.surveyor = n;
     }
+    await _ensureProject();
     await _loc.ensure();
+  }
+
+  /// Memastikan ada proyek aktif; jika belum, pengguna wajib memilih/membuat.
+  Future<void> _ensureProject() async {
+    var pr = Db.project == 0 ? null : await Db.projectById(Db.project);
+    while (pr == null && mounted) {
+      await Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const ProjectScreen(force: true)));
+      pr = Db.project == 0 ? null : await Db.projectById(Db.project);
+    }
+    if (pr == null) return;
+    setState(() => _projectName = pr!.nama);
+    await _reload();
+  }
+
+  Future<void> _openProjects() async {
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const ProjectScreen()));
+    await _ensureProject();
   }
 
   Future<void> _reload() async {
@@ -570,6 +592,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         outDir: Storage.exportDir,
         useUtm: _set.useUtm,
         surveyor: _set.surveyor,
+        projectName: _projectName,
       );
     } catch (e) {
       err = e;
@@ -625,7 +648,34 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(switch (_mode) {
+          titleSpacing: _mode == Mode.view ? 4 : null,
+          title: _mode == Mode.view
+              ? InkWell(
+                  onTap: _openProjects,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.folder_open, size: 22),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_projectName.isEmpty ? 'Pilih proyek' : _projectName,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                            const Text('Survey Kang Heri • ganti proyek',
+                                style: TextStyle(fontSize: 11, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down),
+                    ]),
+                  ),
+                )
+              : Text(switch (_mode) {
             Mode.view => 'Survey Kang Heri',
             Mode.addPoint => 'Tambah titik',
             Mode.draw => '${_editing != null ? 'Edit' : 'Buat'} ${_drawType.label.toLowerCase()} $_drawId',
@@ -650,7 +700,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     onPressed: () async {
                       await Navigator.push(context,
                           MaterialPageRoute(builder: (_) => const SettingsScreen()));
-                      await _reload();
+                      await _ensureProject();
                     },
                     icon: const Icon(Icons.settings),
                   ),

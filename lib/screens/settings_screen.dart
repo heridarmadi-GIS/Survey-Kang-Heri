@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../services/db.dart';
 import '../services/settings.dart';
 import '../services/storage.dart';
+import 'project_screen.dart';
 
 Future<String?> askSurveyorName(BuildContext context, {bool force = false}) {
   final c = TextEditingController(text: AppSettings.I.surveyor);
@@ -204,20 +204,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         ListTile(
           leading: const Icon(Icons.delete_forever, color: Colors.red),
-          title: const Text('Hapus semua data survei', style: TextStyle(color: Colors.red)),
-          subtitle: const Text('Semua titik, garis, poligon, dan foto. Export dulu sebelum menghapus!'),
+          title: const Text('Hapus semua data', style: TextStyle(color: Colors.red)),
+          subtitle: const Text('Semua proyek, titik, track, poligon, dan foto. Export dulu!'),
           onTap: () async {
-            if (!await _confirm('Hapus SEMUA data?',
-                'Semua titik, garis, poligon, dan foto akan dihapus permanen. Pastikan sudah export.')) {
-              return;
-            }
-            if (!await _confirm('Yakin?', 'Tindakan ini tidak bisa dibatalkan.')) return;
-            await Db.deleteAll();
-            await Storage.clearDir(Storage.photoDir);
-            if (mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Semua data survei dihapus')));
-            }
+            if (await clearAllData(context) && mounted) Navigator.pop(context);
           },
         ),
         section('Tentang'),

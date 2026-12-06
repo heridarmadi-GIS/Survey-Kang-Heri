@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'db.dart';
+
 /// Lokasi folder penyimpanan aplikasi.
 class Storage {
   static late Directory docs;
@@ -11,12 +13,28 @@ class Storage {
   static Future<void> init() async {
     docs = await getApplicationDocumentsDirectory();
     support = await getApplicationSupportDirectory();
-    for (final d in [photoDir, mbtilesDir, exportDir, tileCacheDir]) {
+    for (final d in [photoRoot, mbtilesDir, exportDir, tileCacheDir]) {
       await Directory(d).create(recursive: true);
     }
   }
 
-  static String get photoDir => p.join(docs.path, 'foto');
+  static String get photoRoot => p.join(docs.path, 'foto');
+  static String photoDirOf(int projectId) => p.join(photoRoot, '$projectId');
+
+  /// Folder foto proyek aktif.
+  static String get photoDir => photoDirOf(Db.project);
+
+  /// Membersihkan file sementara (mis. foto mentah dari kamera).
+  static Future<void> clearTemp() async {
+    try {
+      final t = await getTemporaryDirectory();
+      await for (final e in t.list()) {
+        try {
+          await e.delete(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
   static String get mbtilesDir => p.join(docs.path, 'mbtiles');
   static String get exportDir => p.join(docs.path, 'export');
   static String get tileCacheDir => p.join(support.path, 'tile_cache');

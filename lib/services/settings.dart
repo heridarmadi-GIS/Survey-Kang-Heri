@@ -47,6 +47,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  int? get activeProject => _p.getInt('activeProject');
+  set activeProject(int? v) {
+    if (v == null) {
+      _p.remove('activeProject');
+    } else {
+      _p.setInt('activeProject', v);
+    }
+    notifyListeners();
+  }
+
   bool get showLabels => _p.getBool('showLabels') ?? true;
   set showLabels(bool v) {
     _p.setBool('showLabels', v);

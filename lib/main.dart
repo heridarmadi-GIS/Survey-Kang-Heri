@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'import/layers.dart';
 import 'screens/map_screen.dart';
+import 'services/db.dart';
 import 'services/settings.dart';
 import 'services/storage.dart';
 
@@ -13,6 +14,8 @@ Future<void> main() async {
   await Storage.init();
   await AppSettings.I.init();
   await LayerStore.load();
+  await Db.db;
+  Db.project = AppSettings.I.activeProject ?? 0;
   runApp(const SurveyApp());
 }
 

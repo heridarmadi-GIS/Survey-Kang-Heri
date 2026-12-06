@@ -30,6 +30,7 @@ class PhotoService {
     final alt = gps?.altitude ?? f.alt;
 
     final name = nextPhotoName(f.id, f.photos.map((e) => e.filename));
+    await Directory(Storage.photoDir).create(recursive: true);
     final dest = File(p.join(Storage.photoDir, name));
     final raw = await File(x.path).readAsBytes();
     try {

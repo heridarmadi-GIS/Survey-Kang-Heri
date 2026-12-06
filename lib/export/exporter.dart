@@ -31,10 +31,14 @@ class Exporter {
     required String outDir,
     required bool useUtm,
     required String surveyor,
+    String? projectName,
     DateTime? now,
   }) async {
     final t = now ?? DateTime.now();
-    final folder = 'SurveyKangHeri_${idPrefixFrom(surveyor)}_${formatStamp(t)}';
+    final proj = (projectName ?? '').replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_').replaceAll(RegExp(r'_+'), '_');
+    final folder = proj.isEmpty || proj == '_'
+        ? 'SurveyKangHeri_${idPrefixFrom(surveyor)}_${formatStamp(t)}'
+        : '${proj.length > 40 ? proj.substring(0, 40) : proj}_${idPrefixFrom(surveyor)}_${formatStamp(t)}';
     final zipPath = p.join(outDir, '$folder.zip');
 
     final allPts = features.expand((f) => f.coords).toList();
@@ -197,7 +201,7 @@ class Exporter {
       await zip.addBytes(
           '$folder/BACA_SAYA.txt',
           utf8.encode(_readme(
-              t, surveyor, crsLabel, points.length, lines.length, polys.length, photoCount)));
+              t, projectName ?? '-', surveyor, crsLabel, points.length, lines.length, polys.length, photoCount)));
     } finally {
       await zip.close();
     }
@@ -254,9 +258,10 @@ class Exporter {
     return b.toString();
   }
 
-  static String _readme(DateTime t, String surveyor, String crs, int np, int nl,
+  static String _readme(DateTime t, String project, String surveyor, String crs, int np, int nl,
           int na, int nf) =>
       '''HASIL SURVEI - SURVEY KANG HERI
+Proyek       : $project
 Waktu export : ${formatWaktu(t)}
 Surveyor     : $surveyor
 Sistem koordinat SHP : $crs
