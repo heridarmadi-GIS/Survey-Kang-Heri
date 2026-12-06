@@ -1,0 +1,80 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - name: Lengkapi file platform Android
+        run: flutter create --org com.heridarmadi --project-name survey_kang_heri --platforms=android .
+
+      - name: Ambil dependensi
+        run: flutter pub get
+
+      - name: Analisis kode
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Uji modul inti
+        run: flutter test
+
+      - name: Simpan hasil uji
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: build/test_out
+          if-no-files-found: ignore
+
+      - name: Pasang kunci tanda tangan tetap
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Keystore tetap dipasang"
+          else
+            echo "Secret SIGNING_KEYSTORE_B64 belum ada, memakai kunci sementara"
+          fi
+
+      - name: Build APK
+        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+
+      - name: Ganti nama APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk SurveyKangHeri-v1.0.${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SurveyKangHeri-apk
+          path: SurveyKangHeri-v1.0.${{ github.run_number }}.apk
+
+      - name: Terbitkan rilis
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Survey Kang Heri v1.0.${{ github.run_number }}
+          body: |
+            Unduh file **SurveyKangHeri-v1.0.${{ github.run_number }}.apk** di bawah, lalu buka di HP Android untuk memasang.
+          files: SurveyKangHeri-v1.0.${{ github.run_number }}.apk
+          make_latest: true
