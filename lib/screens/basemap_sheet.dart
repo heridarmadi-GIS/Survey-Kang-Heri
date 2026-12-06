@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 
+import '../import/layers.dart';
 import '../map/tiles.dart';
 import '../services/settings.dart';
 import '../services/storage.dart';
+import 'layer_sheets.dart';
 
 /// Lembar pilihan basemap dan peta offline MBTiles.
 /// Mengembalikan batas area jika pengguna memilih "zoom ke area".
@@ -95,6 +98,153 @@ class _BasemapSheetState extends State<BasemapSheet> {
     }
   }
 
+  Future<void> _importShp() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.any, allowMultiple: true);
+    final paths = r?.files.map((f) => f.path).whereType<String>().toList() ?? [];
+    if (paths.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final res = await LayerStore.importFiles(paths);
+      if (!mounted) return;
+      if (res.errors.isNotEmpty) {
+        await showDialog(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(res.added > 0
+                ? '${res.added} layer ditambahkan, ada catatan'
+                : 'Import gagal'),
+            content: Text(res.errors.join('\n\n')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+            ],
+          ),
+        );
+      } else {
+        _msg('${res.added} layer SHP ditambahkan');
+      }
+    } catch (e) {
+      _msg('Gagal import: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _deleteLayer(LayerInfo l) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus layer?'),
+        content: Text('${l.name}\n(file SHP asli di HP tidak ikut terhapus)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await LayerStore.delete(l.id);
+    setState(() {});
+  }
+
+  Widget _shpSection(TextStyle? head) {
+    final layers = LayerStore.infos;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('Layer SHP', style: head)),
+      if (layers.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Belum ada. Import file .zip berisi SHP, atau pilih sekaligus file .shp, .dbf, .prj (dan .cpg) dari HP.',
+            style: TextStyle(color: Colors.black54),
+          ),
+        ),
+      if (layers.isNotEmpty)
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorder: (a, b) => setState(() => LayerStore.move(a, b > a ? b - 1 : b)),
+          children: [
+            for (var i = 0; i < layers.length; i++)
+              ListTile(
+                key: ValueKey(layers[i].id),
+                contentPadding: const EdgeInsets.only(left: 4, right: 0),
+                leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.drag_indicator, color: Colors.black38),
+                    ),
+                  ),
+                  Checkbox(
+                    value: layers[i].visible,
+                    onChanged: (v) {
+                      setState(() => layers[i].visible = v == true);
+                      LayerStore.save();
+                    },
+                  ),
+                ]),
+                title: Text(layers[i].name, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${layers[i].typeLabel} • ${layers[i].count} fitur',
+                    style: const TextStyle(fontSize: 12)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: 'Simbol',
+                    onPressed: () async {
+                      await showLayerStyleSheet(context, layers[i]);
+                      setState(() {});
+                    },
+                    icon: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: layers[i].style.categoryField != null
+                            ? null
+                            : Color(layers[i].style.color),
+                        gradient: layers[i].style.categoryField != null
+                            ? const SweepGradient(colors: [
+                                Colors.red, Colors.yellow, Colors.green, Colors.blue, Colors.red
+                              ])
+                            : null,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black26),
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      final l = layers[i];
+                      if (v == 'zoom') {
+                        Navigator.pop(
+                            context,
+                            LatLngBounds(LatLng(l.bbox[0], l.bbox[1]),
+                                LatLng(l.bbox[2], l.bbox[3])));
+                      } else if (v == 'del') {
+                        _deleteLayer(l);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'zoom', child: Text('Zoom ke layer')),
+                      PopupMenuItem(value: 'del', child: Text('Hapus layer')),
+                    ],
+                  ),
+                ]),
+              ),
+          ],
+        ),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: OutlinedButton.icon(
+          onPressed: _busy ? null : _importShp,
+          icon: const Icon(Icons.upload_file),
+          label: const Text('Import SHP (.zip / .shp)'),
+        ),
+      ),
+    ]);
+  }
+
   Future<void> _zoomTo(File f) async {
     try {
       final m = await MbtilesSource.open(f.path);
@@ -156,6 +306,8 @@ class _BasemapSheetState extends State<BasemapSheet> {
               style: TextStyle(color: Colors.black54, fontSize: 12),
             ),
           ),
+          const Divider(height: 24),
+          _shpSection(head),
           const Divider(height: 24),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),

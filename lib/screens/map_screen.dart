@@ -14,7 +14,9 @@ import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/util.dart';
 import '../export/exporter.dart';
+import '../import/layers.dart';
 import '../map/tiles.dart';
+import '../map/vector_layers.dart';
 import '../services/db.dart';
 import '../services/location.dart';
 import '../services/photo_service.dart';
@@ -23,6 +25,7 @@ import '../services/storage.dart';
 import 'basemap_sheet.dart';
 import 'feature_list_screen.dart';
 import 'feature_sheet.dart';
+import 'layer_sheets.dart';
 import 'settings_screen.dart';
 
 enum Mode { view, addPoint, draw }
@@ -45,6 +48,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   List<Feature> _features = [];
   List<MbtilesSource> _mbtiles = [];
+  List<RenderedLayer> _vlayers = []; // urutan: atas lebih dulu
   bool _ready = false;
   bool _follow = false;
   bool _centeredOnce = false;
@@ -70,6 +74,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _posSub = _loc.positions.listen(_onPosition);
     _reload();
     _loadMbtiles();
+    _loadVectorLayers();
     WidgetsBinding.instance.addPostFrameCallback((_) => _startup());
   }
 
@@ -122,6 +127,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       } catch (_) {}
     }
     if (mounted) setState(() => _mbtiles = list);
+  }
+
+  Future<void> _loadVectorLayers() async {
+    final out = <RenderedLayer>[];
+    for (final info in LayerStore.infos.where((l) => l.visible)) {
+      try {
+        final d = await LayerStore.data(info.id);
+        if (d != null) out.add(RenderedLayer(info, d));
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _vlayers = out);
   }
 
   void _msg(String m, {SnackBarAction? action}) {
@@ -435,7 +451,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       return;
     }
     final f = _hit(ll, t);
-    if (f != null) _openSheet(f);
+    if (f != null) {
+      _openSheet(f);
+      return;
+    }
+    final z = _map.camera.zoom;
+    final mPerPx = 156543.03 * math.cos(ll.latitude * math.pi / 180) / math.pow(2, z);
+    final tolDeg = mPerPx * 24 / 111320;
+    for (final l in _vlayers) {
+      final i = l.hitTest(ll, t, tolDeg, _scr);
+      if (i != null) {
+        showAttributeSheet(context, l.info, l.data, i);
+        return;
+      }
+    }
   }
 
   Feature? _hit(LatLng ll, Offset t) {
@@ -507,6 +536,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Future<void> _openBasemaps() async {
     final b = await showBasemapSheet(context);
     await _loadMbtiles();
+    await _loadVectorLayers();
     if (b != null) {
       setState(() => _follow = false);
       _map.fitCamera(CameraFit.bounds(bounds: b, padding: const EdgeInsets.all(24)));
@@ -674,6 +704,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   maxNativeZoom: m.maxZoom,
                   maxZoom: 22,
                 ),
+              for (final l in _vlayers.reversed) ...[
+                if (l.polygons.isNotEmpty)
+                  PolygonLayer(polygons: l.polygons),
+                if (l.polylines.isNotEmpty)
+                  PolylineLayer(polylines: l.polylines),
+                if (l.circles.isNotEmpty) CircleLayer(circles: l.circles),
+              ],
+              if (_vlayers.any((l) => l.labels.isNotEmpty)) _LabelLayer(_vlayers),
               PolygonLayer(polygons: [
                 for (final f in _features.where((f) =>
                     f.type == FType.polygon && f.coords.length >= 3 && f.id != _drawId))
@@ -1018,6 +1056,34 @@ class _PointMarker extends StatelessWidget {
       if (label != null)
         Positioned(left: 0, right: 0, top: 42, child: Center(child: _Label(label!))),
     ]);
+  }
+}
+
+/// Label layer SHP; ikut diperbarui saat peta digeser karena membaca MapCamera.
+class _LabelLayer extends StatelessWidget {
+  final List<RenderedLayer> layers;
+  const _LabelLayer(this.layers);
+
+  @override
+  Widget build(BuildContext context) {
+    final cam = MapCamera.of(context);
+    if (cam.zoom < 13) return const SizedBox.shrink();
+    final b = cam.visibleBounds;
+    final out = <Marker>[];
+    for (final l in layers) {
+      for (final lb in l.labels) {
+        if (!b.contains(lb.at)) continue;
+        out.add(Marker(
+          point: lb.at,
+          width: 160,
+          height: 22,
+          child: IgnorePointer(child: Center(child: _Label(lb.text))),
+        ));
+        if (out.length >= 250) break;
+      }
+      if (out.length >= 250) break;
+    }
+    return MarkerLayer(markers: out);
   }
 }
 

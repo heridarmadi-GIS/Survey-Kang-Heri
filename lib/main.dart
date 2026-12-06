@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'import/layers.dart';
 import 'screens/map_screen.dart';
 import 'services/settings.dart';
 import 'services/storage.dart';
@@ -11,6 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Storage.init();
   await AppSettings.I.init();
+  await LayerStore.load();
   runApp(const SurveyApp());
 }
 
