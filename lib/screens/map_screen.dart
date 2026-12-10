@@ -666,7 +666,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             Text(_projectName.isEmpty ? 'Pilih proyek' : _projectName,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                            const Text('Survey Kang Heri • ganti proyek',
+                            const Text('Kang Survey • ganti proyek',
                                 style: TextStyle(fontSize: 11, color: Colors.white70)),
                           ],
                         ),
@@ -676,7 +676,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   ),
                 )
               : Text(switch (_mode) {
-            Mode.view => 'Survey Kang Heri',
+            Mode.view => 'Kang Survey',
             Mode.addPoint => 'Tambah titik',
             Mode.draw => '${_editing != null ? 'Edit' : 'Buat'} ${_drawType.label.toLowerCase()} $_drawId',
           }),

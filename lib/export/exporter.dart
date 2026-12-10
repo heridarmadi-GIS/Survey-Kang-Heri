@@ -37,7 +37,7 @@ class Exporter {
     final t = now ?? DateTime.now();
     final proj = (projectName ?? '').replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_').replaceAll(RegExp(r'_+'), '_');
     final folder = proj.isEmpty || proj == '_'
-        ? 'SurveyKangHeri_${idPrefixFrom(surveyor)}_${formatStamp(t)}'
+        ? 'KangSurvey_${idPrefixFrom(surveyor)}_${formatStamp(t)}'
         : '${proj.length > 40 ? proj.substring(0, 40) : proj}_${idPrefixFrom(surveyor)}_${formatStamp(t)}';
     final zipPath = p.join(outDir, '$folder.zip');
 
@@ -260,7 +260,7 @@ class Exporter {
 
   static String _readme(DateTime t, String project, String surveyor, String crs, int np, int nl,
           int na, int nf) =>
-      '''HASIL SURVEI - SURVEY KANG HERI
+      '''HASIL SURVEI - KANG SURVEY
 Proyek       : $project
 Waktu export : ${formatWaktu(t)}
 Surveyor     : $surveyor

@@ -55,7 +55,7 @@ class CachedTileProvider extends TileProvider {
   static final http.Client _client = http.Client();
 
   CachedTileProvider(this.sourceId, this.cacheRoot)
-      : super(headers: {'User-Agent': 'SurveyKangHeri/1.0 (Android)'});
+      : super(headers: {'User-Agent': 'KangSurvey/1.0 (Android)'});
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {

@@ -58,7 +58,7 @@ class LocationService extends ChangeNotifier {
       intervalDuration: const Duration(seconds: 1),
       foregroundNotificationConfig: _background
           ? const ForegroundNotificationConfig(
-              notificationTitle: 'Survey Kang Heri',
+              notificationTitle: 'Kang Survey',
               notificationText: 'Merekam jejak GPS...',
               enableWakeLock: true,
               setOngoing: true,

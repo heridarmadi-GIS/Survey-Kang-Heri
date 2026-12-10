@@ -1,9 +1,9 @@
-# Survey Kang Heri
+# Kang Survey
 
 Aplikasi Android untuk survei lapangan: marking titik, garis, dan poligon, foto bergeotag, lalu export ke Shapefile (SHP) + foto.
 
 ## Unduh APK
-Buka halaman **Releases** di repo ini, lalu unduh file `SurveyKangHeri-v1.0.x.apk` terbaru.
+Buka halaman **Releases** di repo ini, lalu unduh file `KangSurvey-v1.0.x.apk` terbaru.
 
 ## Fitur
 - Basemap online (OpenStreetMap, citra satelit Esri, topografi) dengan cache otomatis untuk dipakai offline

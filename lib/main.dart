@@ -29,7 +29,7 @@ class SurveyApp extends StatelessWidget {
       primary: brandOrange,
     );
     return MaterialApp(
-      title: 'Survey Kang Heri',
+      title: 'Kang Survey',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: scheme,

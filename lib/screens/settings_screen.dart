@@ -213,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         section('Tentang'),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('Survey Kang Heri'),
+          title: Text('Kang Survey'),
           subtitle: Text(
               'Survei lapangan: titik, garis, poligon, foto geotag, export SHP/KML.'),
         ),

@@ -161,7 +161,7 @@ Uint8List _buildApp1(GeoTag t, int orientation) {
         if (t.description != null && t.description!.isNotEmpty)
           _ascii(0x010E, t.description!),
         _E(0x0112, 3, 1, _short(orientation)),
-        _ascii(0x0131, 'Survey Kang Heri'),
+        _ascii(0x0131, 'Kang Survey'),
         _ascii(0x0132, dt),
         _E(0x8769, 4, 1, _long(exifPtr)),
         _E(0x8825, 4, 1, _long(gpsPtr)),
